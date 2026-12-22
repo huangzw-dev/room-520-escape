@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Room 520 · 最后一盏灯 — 密室逃脱 | 书童</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; overflow:hidden; background:#0a0705; color:#f6ead2;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif; }
+  #stage { height:100vh; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(120% 110% at 50% 28%, #2a1c10 0%, #0a0705 72%); }
+  #frame { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16/9;
+    background:#160f08; box-shadow:0 34px 100px rgba(0,0,0,.9), 0 0 0 1px rgba(222,184,110,.3); }
+  canvas#scene { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  canvas#scene.hot { cursor:pointer; }
+
+  .hud { position:absolute; z-index:5; pointer-events:none; }
+  #objective { top:2.4%; left:2%; max-width:43%; padding:10px 16px 12px; border-radius:12px;
+    background:linear-gradient(160deg, rgba(30,20,11,.88), rgba(30,20,11,.58));
+    border:1px solid rgba(222,184,110,.5); border-left:4px solid #deb86e; backdrop-filter:blur(4px); }
+  #objective .cap { font-size:11px; letter-spacing:.4em; color:#deb86e; margin-bottom:3px; }
+  #objective .txt { font-size:clamp(13px,1.55vw,19px); font-weight:650; line-height:1.4; }
+  #status { top:2.4%; right:2%; display:flex; gap:10px; }
+  .stat { padding:8px 16px 9px; text-align:center; border-radius:12px;
+    background:linear-gradient(160deg, rgba(30,20,11,.88), rgba(30,20,11,.58));
+    border:1px solid rgba(222,184,110,.5); backdrop-filter:blur(4px); }
+  .stat .cap { font-size:10px; letter-spacing:.32em; color:#deb86e; }
+  .stat .val { font-size:clamp(16px,2vw,24px); font-weight:750; font-variant-numeric:tabular-nums; line-height:1.15; }
+  #lockDots { display:flex; gap:6px; justify-content:center; margin-top:3px; }
+  #lockDots i { width:11px; height:11px; border-radius:50%; border:2px solid #deb86e; display:block; transition:all .4s; }
+  #lockDots i.open { background:#86d68f; border-color:#86d68f; box-shadow:0 0 11px #86d68f; }
+  #tools { top:16%; right:2%; display:flex; flex-direction:column; gap:8px; pointer-events:auto; }
+  .tbtn { padding:7px 15px; border-radius:999px; border:1px solid rgba(222,184,110,.6);
+    background:rgba(30,20,11,.8); color:#f6ead2; font-size:13px; cursor:pointer; transition:all .2s; }
+  .tbtn:hover { background:rgba(130,92,36,.9); transform:translateX(-2px); }
+
+  #bag { position:absolute; z-index:6; left:50%; bottom:2.4%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:10px; padding:9px 16px 9px 18px; border-radius:16px;
+    background:linear-gradient(180deg, rgba(40,28,16,.92), rgba(20,13,7,.92));
+    border:1px solid rgba(222,184,110,.55); box-shadow:0 14px 42px rgba(0,0,0,.65); backdrop-filter:blur(5px); }
+  #bag .bagcap { font-size:11px; letter-spacing:.32em; color:#deb86e; writing-mode:vertical-rl; }
+  .slot { width:clamp(52px,6.2vw,76px); height:clamp(52px,6.2vw,76px); border-radius:12px;
+    border:1.5px dashed rgba(222,184,110,.38); background:rgba(255,240,210,.05);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; transition:all .25s; }
+  .slot.filled { border-style:solid; border-color:rgba(222,184,110,.8); background:rgba(222,184,110,.14); cursor:pointer; }
+  .slot.filled:hover { transform:translateY(-4px); background:rgba(222,184,110,.26); }
+  .slot svg { width:55%; height:55%; }
+  .slot .nm { font-size:11px; color:#ecd9ae; line-height:1; }
+  .slot.pop { animation:pop .45s ease; }
+  @keyframes pop { 0%{transform:scale(.6)} 55%{transform:scale(1.18)} 100%{transform:scale(1)} }
+
+  #toast { position:absolute; z-index:7; left:50%; bottom:16.5%; transform:translateX(-50%) translateY(8px);
+    max-width:74%; padding:10px 22px; border-radius:999px; text-align:center;
+    background:rgba(18,12,6,.92); border:1px solid rgba(222,184,110,.65);
+    font-size:clamp(13px,1.5vw,18px); opacity:0; transition:all .35s; pointer-events:none; }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+  #hoverTag { position:absolute; z-index:6; padding:4px 12px; border-radius:999px; pointer-events:none;
+    background:rgba(18,12,6,.9); border:1px solid rgba(222,184,110,.75); color:#ffecbe;
+    font-size:13px; opacity:0; transition:opacity .15s; white-space:nowrap; }
+
+  #menu { position:absolute; inset:0; z-index:10; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:4%;
+    background:radial-gradient(90% 90% at 50% 42%, rgba(12,8,4,.16) 0%, rgba(12,8,4,.8) 80%); }
+  #menu .room-no { letter-spacing:.58em; font-size:clamp(11px,1.3vw,15px); color:#deb86e; margin-bottom:1.2%; }
+  #menu h1 { font-family:"Songti SC","STSong","SimSun",serif; font-weight:900;
+    font-size:clamp(40px,6.6vw,86px); line-height:1.08; letter-spacing:.07em;
+    background:linear-gradient(180deg,#fff6dc 20%,#ecca82 60%,#a97e35 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 18px rgba(0,0,0,.8)); }
+  #menu .sub { margin-top:1.4%; font-size:clamp(13px,1.6vw,19px); color:#ecd9ae; line-height:1.75; max-width:660px;
+    text-shadow:0 2px 10px #000; }
+  #menu .locks-line { margin-top:2%; display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  #menu .locks-line span { padding:6px 16px; border-radius:999px; font-size:13px;
+    border:1px solid rgba(222,184,110,.65); background:rgba(24,16,9,.75); color:#ffecbe; }
+  #startBtn { margin-top:3.2%; padding:15px 60px; font-size:clamp(17px,2vw,23px); font-weight:750; letter-spacing:.28em;
+    color:#2c1e09; border:none; border-radius:999px; cursor:pointer;
+    background:linear-gradient(180deg,#ffecbe,#d8ab52); box-shadow:0 10px 36px rgba(216,171,82,.5);
+    transition:all .2s; }
+  #startBtn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 16px 48px rgba(216,171,82,.65); }
+  #menu .keys { margin-top:2.4%; font-size:12.5px; color:rgba(236,217,174,.8); letter-spacing:.08em; }
+  #menu .author { margin-top:1%; font-size:12.5px; color:rgba(222,184,110,.85); letter-spacing:.3em; }
+
+  #modalWrap { position:absolute; inset:0; z-index:11; display:none; align-items:center; justify-content:center;
+    background:rgba(9,6,3,.64); backdrop-filter:blur(3px); }
+  #modalWrap.show { display:flex; }
+  #modal { width:min(470px,88%); max-height:92%; overflow:auto; border-radius:18px; padding:26px 28px 24px;
+    background:linear-gradient(165deg,#332414,#1c130b 70%); border:1px solid rgba(222,184,110,.7);
+    box-shadow:0 30px 84px rgba(0,0,0,.85); animation:rise .3s ease; text-align:center; }
+  @keyframes rise { from{opacity:0; transform:translateY(18px) scale(.97)} to{opacity:1; transform:none} }
+  #modal h2 { font-family:"Songti SC","STSong",serif; font-size:25px; letter-spacing:.12em; color:#ffecbe; margin-bottom:6px; }
+  #modal .desc { font-size:14.5px; line-height:1.8; color:#ecd9ae; margin-bottom:16px; }
+  #modal .closeBtn { margin-top:18px; padding:10px 38px; border-radius:999px; cursor:pointer; font-size:15px;
+    border:1px solid rgba(222,184,110,.75); background:rgba(222,184,110,.15); color:#ffecbe; transition:all .2s; }
+  #modal .closeBtn:hover { background:rgba(222,184,110,.34); }
+
+  #kpDisplay { display:flex; gap:12px; justify-content:center; margin:8px 0 18px; }
+  #kpDisplay i { width:52px; height:64px; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    font-size:34px; font-weight:800; font-style:normal; color:#a5edae; background:#0d1c0f;
+    border:1.5px solid #32663a; box-shadow:inset 0 0 18px rgba(90,255,140,.28); font-variant-numeric:tabular-nums; }
+  #kpDisplay.err i { color:#ffa08e; border-color:#834034; animation:shake .4s; }
+  @keyframes shake { 0%,100%{transform:none} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }
+  .kpGrid { display:grid; grid-template-columns:repeat(3,74px); gap:11px; justify-content:center; }
+  .kpGrid button { height:58px; border-radius:13px; font-size:23px; font-weight:750; cursor:pointer; color:#ffecbe;
+    background:linear-gradient(180deg,#513c22,#2f2112); border:1px solid rgba(222,184,110,.6);
+    box-shadow:0 4px 0 #160e07; transition:all .12s; }
+  .kpGrid button:hover { background:linear-gradient(180deg,#664a29,#3d2c15); }
+  .kpGrid button:active { transform:translateY(3px); box-shadow:0 1px 0 #160e07; }
+  .kpGrid button.fn { font-size:15px; color:#deb86e; }
+
+  #dialBox { display:flex; flex-direction:column; align-items:center; gap:6px; }
+  #dial { width:200px; height:200px; border-radius:50%; position:relative; cursor:grab; user-select:none; touch-action:none;
+    background:radial-gradient(circle at 38% 32%, #757a84, #383c44 55%, #1c1f25 100%);
+    border:5px solid #101216; box-shadow:0 16px 42px rgba(0,0,0,.75), inset 0 0 0 3px rgba(255,255,255,.09); }
+  #dial:active { cursor:grabbing; }
+  #dial .tick { position:absolute; left:50%; top:50%; font-size:15px; font-weight:750; color:#d3d9e2;
+    transform-origin:0 0; font-variant-numeric:tabular-nums; }
+  #dial .tick.cur { color:#ffd97a; text-shadow:0 0 11px rgba(255,200,80,.95); }
+  #dialHub { position:absolute; left:50%; top:50%; width:78px; height:78px; border-radius:50%;
+    transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 40% 32%, #949aa5, #42464f 70%); border:3px solid #171a1f;
+    font-size:37px; font-weight:800; color:#ffecbe; font-variant-numeric:tabular-nums; }
+  #dialPtr { width:0; height:0; border-left:11px solid transparent; border-right:11px solid transparent;
+    border-top:16px solid #d8ab52; filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+  .dialBtns { display:flex; gap:12px; margin-top:10px; align-items:center; }
+  .dialBtns button { padding:10px 22px; border-radius:999px; cursor:pointer; font-size:16px; font-weight:750;
+    border:1px solid rgba(222,184,110,.7); background:rgba(222,184,110,.15); color:#ffecbe; transition:all .15s; }
+  .dialBtns button:hover { background:rgba(222,184,110,.34); }
+  #dialSeq { display:flex; gap:9px; margin-top:12px; }
+  #dialSeq i { width:40px; height:40px; border-radius:50%; border:2px dashed rgba(222,184,110,.55);
+    display:flex; align-items:center; justify-content:center; font-style:normal; font-size:18px; font-weight:800; color:#ffecbe; }
+  #dialSeq i.done { border-style:solid; background:rgba(134,214,143,.22); border-color:#86d68f; }
+
+  .clueArt { margin:4px auto 14px; border-radius:12px; overflow:hidden; border:6px solid #64451f;
+    box-shadow:0 14px 38px rgba(0,0,0,.65); max-width:350px; }
+  .clueArt svg { display:block; width:100%; height:auto; }
+  .notePaper { margin:4px auto 14px; max-width:350px; padding:26px 26px 22px; border-radius:4px; text-align:left;
+    background:linear-gradient(170deg,#f9eeda,#ecd9b4); color:#4d3818; transform:rotate(-1.2deg);
+    box-shadow:0 16px 42px rgba(0,0,0,.55); font-family:"Songti SC","STSong",serif; }
+  .notePaper p { font-size:17px; line-height:2.05; }
+  .notePaper .sign { text-align:right; margin-top:8px; color:#93703a; }
+
+  #grade { font-family:"Songti SC","STSong",serif; font-size:98px; font-weight:900; line-height:1.05;
+    background:linear-gradient(180deg,#fff6dc,#d8ab52); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .settleRow { display:flex; justify-content:space-between; padding:9px 6px; font-size:16px;
+    border-bottom:1px solid rgba(222,184,110,.28); }
+  .settleRow b { color:#ffecbe; font-variant-numeric:tabular-nums; }
+  @media (max-width:640px){ #objective{max-width:58%} #tools{display:none} }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="scene" width="1280" height="720"></canvas>
+
+    <div class="hud" id="objective">
+      <div class="cap">目 标</div>
+      <div class="txt" id="objectiveTxt">推开 520 号房的门……先四处看看。</div>
+    </div>
+    <div class="hud" id="status">
+      <div class="stat"><div class="cap">锁</div><div class="val" id="lockVal">0 / 3</div>
+        <div id="lockDots"><i></i><i></i><i></i></div></div>
+      <div class="stat"><div class="cap">时 间</div><div class="val" id="timerVal">00:00</div></div>
+    </div>
+    <div class="hud" id="tools">
+      <button class="tbtn" id="hintBtn">💡 提示</button>
+      <button class="tbtn" id="soundBtn">🔊 音效</button>
+      <button class="tbtn" id="restartBtn">↻ 重开</button>
+    </div>
+
+    <div id="bag"><span class="bagcap">背包</span></div>
+    <div id="toast"></div>
+    <div id="hoverTag"></div>
+
+    <div id="menu">
+      <div class="room-no">R O O M &nbsp; 5 2 0</div>
+      <h1>最后一盏灯</h1>
+      <p class="sub">她把时间停在相遇的那一刻，把答案藏进这间房的每一处角落。<br>
+        三把锁，一间房——在灯熄灭之前，走出去。</p>
+      <div class="locks-line">
+        <span>🗝 抽屉钥匙锁</span><span>◎ 保险箱转盘锁</span><span>⌨ 门上键盘锁</span>
+      </div>
+      <button id="startBtn">推 门 进 入</button>
+      <div class="keys">鼠标点击探索 · Tab / 方向键切换热点 · Enter 互动 · H 提示 · M 静音 · Esc 关闭</div>
+      <div class="author">书 童 作 品</div>
+    </div>
+
+    <div id="modalWrap"><div id="modal"></div></div>
+  </div>
+</div>
+<script>
+"use strict";
+/* ============================================================
+   Room 520 · 最后一盏灯 —— 书童
+   单文件密室逃脱：Canvas 手绘透视房间（零外部资源，离线可玩）
+   一间房单框全景，三把锁：抽屉钥匙锁 / 保险箱转盘锁 /
+   房门键盘锁 + 大挂锁。线索全藏在明处：花盆、星图、挂钟。
+   ============================================================ */
+const W = 1280, H = 720;
+const cv = document.getElementById("scene");
+const ctx = cv.getContext("2d");
+const $ = id => document.getElementById(id);
+
+/* ---------------- 状态 ---------------- */
+const S = {};
+function resetState() {
+  Object.assign(S, {
+    started:false, escaped:false, startAt:0, elapsed:0, hints:0,
+    locks:{ drawer:false, safe:false, door:false },
+    keypadOk:false, padlockOff:false,
+    flags:{ plantKey:false, plantMoved:false, drawerOpen:false, safeOpen:false, clockSeen:false,
+            paintingSeen:false, photoTaken:false, lampOn:true, catPetted:false },
+    bag:[], anim:{ drawer:0, safe:0, door:0, plant:0 },
+    dialSeq:[], dialNum:0, kpInput:""
+  });
+}
+resetState();
+
+const ITEMS = {
+  brassKey:{ name:"黄铜钥匙", desc:"花盆底下压着的黄铜钥匙，齿纹还很新。应该能开书桌的抽屉。",
+    svg:'<svg viewBox="0 0 48 48"><circle cx="15" cy="15" r="9" fill="none" stroke="#ecca82" stroke-width="4"/><path d="M21 21 L40 40 M33 33 l6-6 M27 27 l5-5" stroke="#ecca82" stroke-width="4" stroke-linecap="round" fill="none"/></svg>' },
+  starNote:{ name:"星图纸条", desc:"抽屉里的纸条，字迹清秀：「数星星的人，先数月亮旁，再数桥下，最后数塔尖。」",
+    svg:'<svg viewBox="0 0 48 48"><path d="M12 6 h18 l8 8 v28 H12 Z" fill="#f6ead2" stroke="#b8924f" stroke-width="2"/><path d="M30 6 v8 h8 M17 22 h14 M17 29 h14 M17 36 h9" stroke="#93703a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>' },
+  silverKey:{ name:"银色钥匙", desc:"保险箱里的银色钥匙，凉得像月光。门上那把大挂锁在等它。",
+    svg:'<svg viewBox="0 0 48 48"><circle cx="15" cy="15" r="9" fill="none" stroke="#e2e9f2" stroke-width="4"/><path d="M21 21 L40 40 M33 33 l6-6 M27 27 l5-5" stroke="#e2e9f2" stroke-width="4" stroke-linecap="round" fill="none"/></svg>' },
+  photo:{ name:"旧照片", desc:"书架里夹着的照片：两个人在天文台前，背面写着「520，星星作证」。",
+    svg:'<svg viewBox="0 0 48 48"><rect x="7" y="9" width="34" height="30" rx="2" fill="#f9f4e6" stroke="#b8924f" stroke-width="2"/><circle cx="18" cy="20" r="4" fill="#eda83e"/><path d="M10 36 L22 24 L29 31 L34 26 L39 36 Z" fill="#41706f"/></svg>' }
+};
+const BAG_SLOTS = 5;
+
+/* ---------------- 音效：WebAudio 合成，零音频文件 ---------------- */
+let AC = null, soundOn = true;
+function audio() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {} }
+  if (AC && AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (!soundOn || !audio()) return;
+  const t0 = AC.currentTime + (delay || 0);
+  const o = AC.createOscillator(), g = AC.createGain();
+  o.type = type || "sine"; o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(vol || .12, t0);
+  g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+  o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + dur + .02);
+}
+const sfx = {
+  click:  () => tone(680, .07, "triangle", .08),
+  hover:  () => tone(900, .04, "sine", .022),
+  pickup: () => { tone(784,.12,"sine",.12); tone(1175,.22,"sine",.12,null,.09); },
+  unlock: () => { tone(220,.09,"square",.06); tone(440,.14,"triangle",.12,null,.1); tone(880,.26,"sine",.12,null,.2); },
+  error:  () => tone(160, .28, "sawtooth", .07, 110),
+  tick:   () => tone(1450, .03, "square", .035),
+  beep:   n => tone(540 + n * 45, .09, "square", .05),
+  creak:  () => tone(95, .95, "sawtooth", .05, 58),
+  meow:   () => { tone(720,.16,"sine",.09,980); tone(980,.22,"sine",.08,640,.15); },
+  win:    () => [523,659,784,1047,1319].forEach((f,i)=>tone(f,.5,"triangle",.12,null,i*.13))
+};
+
+/* ---------------- 画笔小工具 ---------------- */
+function poly(pts, fill) {
+  ctx.beginPath();
+  pts.forEach((p,i)=> i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1]));
+  ctx.closePath(); ctx.fillStyle = fill; ctx.fill();
+}
+function rect(x,y,w,h,fill) { ctx.fillStyle = fill; ctx.fillRect(x,y,w,h); }
+function rrect(x,y,w,h,r,fill) {
+  ctx.beginPath(); ctx.roundRect(x,y,w,h,r); ctx.fillStyle = fill; ctx.fill();
+}
+function circ(x,y,r,fill) { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle = fill; ctx.fill(); }
+function line(x1,y1,x2,y2,stroke,w) {
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2);
+  ctx.strokeStyle = stroke; ctx.lineWidth = w || 2; ctx.lineCap = "round"; ctx.stroke();
+}
+function grad(x1,y1,x2,y2,stops) {
+  const g = ctx.createLinearGradient(x1,y1,x2,y2);
+  stops.forEach(s=>g.addColorStop(s[0],s[1])); return g;
+}
+function shadow(x,y,rx,ry,a) {
+  ctx.save(); ctx.translate(x,y); ctx.scale(1, ry/rx);
+  const g = ctx.createRadialGradient(0,0,0,0,0,rx);
+  g.addColorStop(0,`rgba(0,0,0,${a})`); g.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,rx,0,Math.PI*2); ctx.fill(); ctx.restore();
+}
+/* 确定性伪随机：纹理每帧一致，不闪烁 */
+function rng(seed) { let s = seed >>> 0; return () => (s = (s*1664525 + 1013904223) >>> 0) / 4294967296; }
+
+/* 鼠标视差与悬停 */
+let mouseX = W/2, mouseY = H/2, hoverId = null, focusIdx = -1;
+const par = () => [(mouseX/W - .5) * 14, (mouseY/H - .5) * 8];
+
+/* ============================================================
+   房间绘制：一间房单框全景
+   后墙 x 310..970 / y 84..548；左右墙、地板、天花板透视收拢。
+   ============================================================ */
+function drawRoom(t) {
+  const [px, py] = par();
+  /* 天花板与吊灯光晕 */
+  poly([[0,0],[W,0],[970,84],[310,84]], grad(0,0,0,90,[[0,"#241708"],[1,"#3a2812"]]));
+  /* 后墙：暖米壁纸 + 竖条纹 */
+  rect(310,84,660,464, grad(310,84,310,548,[[0,"#8a6a44"],[0.55,"#7a5c39"],[1,"#5f4529"]]));
+  ctx.save(); ctx.beginPath(); ctx.rect(310,84,660,464); ctx.clip();
+  for (let x = 318; x < 970; x += 34) rect(x,84,13,464,"rgba(255,232,190,.055)");
+  for (let x = 335; x < 970; x += 34) rect(x,84,2,464,"rgba(40,24,10,.18)");
+  const wg = ctx.createRadialGradient(640+px,300,60,640,320,560);
+  wg.addColorStop(0,"rgba(255,214,150,.20)"); wg.addColorStop(1,"rgba(0,0,0,.28)");
+  rect(310,84,660,464,wg);
+  ctx.restore();
+  /* 左墙 / 右墙 */
+  poly([[0,0],[310,84],[310,548],[0,H]], grad(0,0,310,0,[[0,"#4a3319"],[1,"#6b4e2c"]]));
+  poly([[W,0],[970,84],[970,548],[W,H]], grad(W,0,970,0,[[0,"#3d2a14"],[1,"#5f4529"]]));
+  /* 踢脚线 */
+  poly([[0,672],[310,548],[310,532],[0,640]], "#2c1d0e");
+  poly([[W,672],[970,548],[970,532],[W,640]], "#2c1d0e");
+  rect(310,532,660,16,"#33220f");
+  /* 地板：透视木板 */
+  poly([[0,H],[310,548],[970,548],[W,H]], grad(0,548,0,H,[[0,"#6e4a26"],[1,"#8a5f31"]]));
+  ctx.save(); ctx.beginPath(); ctx.moveTo(0,H); ctx.lineTo(310,548); ctx.lineTo(970,548); ctx.lineTo(W,H); ctx.closePath(); ctx.clip();
+  for (let i = -6; i <= 6; i++) {
+    const bx = 640 + i*86, fx = 640 + i*210;
+    line(bx,548,fx,H,"rgba(46,28,12,.55)",3);
+  }
+  [566,592,626,668].forEach((y,i)=> line(0,y,W,y,`rgba(46,28,12,${.22+i*.07})`,2));
+  const r = rng(520);
+  for (let i = 0; i < 90; i++) {
+    const x = r()*W, y = 556 + r()*160;
+    line(x,y,x+26+r()*60,y,"rgba(255,220,170,.06)",2);
+  }
+  ctx.restore();
+  /* 地毯：深红花纹，中心星 */
+  poly([[420,640],[860,640],[940,706],[340,706]], "#6e2430");
+  poly([[448,648],[832,648],[896,698],[384,698]], "#7f2c3a");
+  poly([[640,656],[662,676],[640,694],[618,676]], "#deb86e");
+  circ(640,675,7,"#6e2430");
+  drawWindow(t, px, py);
+  drawPainting();
+  drawClock(t);
+  drawBookshelf();
+  drawDoor(t);
+  drawSafe();
+  drawDesk(t);
+  drawPlant();
+  drawArmchairCat(t);
+  drawDust(t);
+  if (!S.flags.lampOn) { rect(0,0,W,H,"rgba(4,6,18,.52)"); }
+}
+
+/* 左墙窗户：夜空、月亮、星星、窗帘 */
+function drawWindow(t, px, py) {
+  const x0=64,y0=118,x1=238,y1=430;
+  poly([[x0,y0],[x1,y0+44],[x1,y1-30],[x0,y1]], "#101a33");
+  ctx.save(); ctx.beginPath();
+  ctx.moveTo(x0,y0); ctx.lineTo(x1,y0+44); ctx.lineTo(x1,y1-30); ctx.lineTo(x0,y1); ctx.closePath(); ctx.clip();
+  const sky = grad(0,y0,0,y1,[[0,"#0d1836"],[0.7,"#1b2c55"],[1,"#2c4070"]]);
+  rect(x0-10,y0-10,200,340,sky);
+  const r = rng(77);
+  for (let i = 0; i < 70; i++) {
+    const sx = x0 + r()*170, sy = y0 + r()*290, tw = .45 + .55*Math.abs(Math.sin(t/900 + i));
+    circ(sx,sy, i%9===0?2.2:1.3, `rgba(255,246,214,${tw})`);
+  }
+  /* 月亮 */
+  const mx = 196+px*.4, my = 196+py*.4;
+  const mg = ctx.createRadialGradient(mx,my,8,mx,my,74);
+  mg.addColorStop(0,"rgba(255,240,196,.85)"); mg.addColorStop(1,"rgba(255,240,196,0)");
+  circ(mx,my,74,mg); circ(mx,my,27,"#fdf3cf"); circ(mx-11,my-6,24,"#16264c");
+  /* 远山与小镇灯火 */
+  poly([[x0,392],[120,348],[176,380],[x1,356],[x1,y1],[x0,y1]], "#0c1529");
+  const r2 = rng(31);
+  for (let i = 0; i < 16; i++) rect(x0+8+r2()*150, 386+r2()*34, 3, 3, "rgba(255,205,120,.9)");
+  ctx.restore();
+  /* 窗框与十字格 */
+  ctx.strokeStyle = "#3a2812"; ctx.lineWidth = 12;
+  ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y0+44); ctx.lineTo(x1,y1-30); ctx.lineTo(x0,y1); ctx.closePath(); ctx.stroke();
+  line(151,140,151,414,"#3a2812",8); line(x0,272,x1,292,"#3a2812",8);
+  /* 窗帘 */
+  poly([[x0-14,y0-16],[x0+44,y0-4],[x0+30,300],[x0+52,y1+8],[x0-16,y1+8]], "#7f2c3a");
+  poly([[x1-40,y0+30],[x1+16,y0+40],[x1+14,y1-14],[x1-30,y1-22],[x1-18,300]], "#712633");
+  for (let i = 0; i < 4; i++) line(x0-2+i*13, y0, x0+8+i*11, y1, "rgba(0,0,0,.22)", 5);
+  line(x0-22,y0-20,x1+24,y0+34,"#deb86e",6);
+  circ(x0-24,y0-20,8,"#deb86e"); circ(x1+26,y0+35,8,"#deb86e");
+}
+
+/* 星图油画：月亮旁 4 星、桥下 7 星、塔尖 2 星 —— 保险箱密码 4-7-2 */
+function drawPainting() {
+  const x=452,y=128,w=252,h=172;
+  shadow(x+w/2,y+h+8,w/2,16,.35);
+  rrect(x-10,y-10,w+20,h+20,6, grad(x,y,x,y+h,[[0,"#8a6428"],[1,"#5c4016"]]));
+  rrect(x-3,y-3,w+6,h+6,3,"#deb86e");
+  rect(x,y,w,h, grad(x,y,x,y+h,[[0,"#14264e"],[0.62,"#22406e"],[1,"#0e1a36"]]));
+  ctx.save(); ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+  const star = (sx,sy,r2,a)=>{ circ(sx,sy,r2,`rgba(255,244,205,${a||.95})`);
+    line(sx-r2*2.6,sy,sx+r2*2.6,sy,"rgba(255,244,205,.35)",1.4);
+    line(sx,sy-r2*2.6,sx,sy+r2*2.6,"rgba(255,244,205,.35)",1.4); };
+  /* 月亮 + 旁 4 星 */
+  circ(x+52,y+46,21,"#fdf3cf"); circ(x+43,y+40,18,"#182c56");
+  [[92,26],[104,48],[88,68],[116,32]].forEach(p=>star(x+p[0],y+p[1],3));
+  /* 桥 + 桥下 7 星（倒影） */
+  ctx.strokeStyle="#0a1428"; ctx.lineWidth=9;
+  ctx.beginPath(); ctx.arc(x+128,y+150,86,Math.PI*1.08,Math.PI*1.92); ctx.stroke();
+  line(x+18,y+118,x+238,y+118,"#0a1428",7);
+  for (let i = 0; i < 6; i++) line(x+34+i*38,y+118,x+34+i*38,y+96-Math.sin(i/5*Math.PI)*16,"#0a1428",4);
+  rect(x,y+126,w,46,"rgba(24,52,96,.75)");
+  [[52,140],[84,152],[116,140],[142,156],[172,142],[200,154],[226,140]].forEach(p=>star(x+p[0],y+p[1],2.6,.8));
+  /* 灯塔塔尖 2 星 */
+  poly([[x+206,y+118],[x+216,y+58],[x+228,y+58],[x+236,y+118]], "#e8ddc4");
+  poly([[x+210,y+92],[x+233,y+92],[x+235,y+106],[x+208,y+106]], "#b23a48");
+  rect(x+214,y+44,16,15,"#ffd97a"); poly([[x+211,y+44],[x+222,y+32],[x+233,y+44]], "#33220f");
+  const beam = grad(x+222,y+50,x+150,y+78,[[0,"rgba(255,217,122,.4)"],[1,"rgba(255,217,122,0)"]]);
+  poly([[x+216,y+46],[x+128,y+66],[x+136,y+88],[x+218,y+56]], beam);
+  [[196,26],[240,20]].forEach(p=>star(x+p[0],y+p[1],3));
+  const r = rng(9);
+  for (let i = 0; i < 34; i++) circ(x+r()*w, y+r()*86, 1.1, "rgba(255,246,214,.55)");
+  ctx.restore();
+  ctx.fillStyle="#ffecbe"; ctx.font="600 13px 'Songti SC',serif"; ctx.textAlign="center";
+  ctx.fillText("《数星星的人》", x+w/2, y+h+34);
+}
+
+/* 挂钟停在 5:20 —— 键盘锁密码 */
+function drawClock(t) {
+  const x=792,y=196,r=56;
+  shadow(x,y+r+6,r,12,.3);
+  circ(x,y,r+7,"#4a3319"); circ(x,y,r,"#f6ead2"); circ(x,y,r-4,"#fdf6e0");
+  for (let i = 0; i < 12; i++) {
+    const a = i*Math.PI/6, big = i%3===0;
+    line(x+Math.sin(a)*(r-13), y-Math.cos(a)*(r-13), x+Math.sin(a)*(r-6), y-Math.cos(a)*(r-6),
+      "#4a3319", big?4:2);
+  }
+  ctx.fillStyle="#4a3319"; ctx.font="800 17px Georgia,serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText("12",x,y-r+24); ctx.fillText("6",x,y+r-22); ctx.fillText("3",x+r-22,y); ctx.fillText("9",x-r+22,y);
+  /* 时针指向 5 与 6 之间，分针指向 4（20 分） */
+  const ha = (5 + 20/60)/12*Math.PI*2, ma = 20/60*Math.PI*2;
+  line(x,y,x+Math.sin(ha)*28,y-Math.cos(ha)*28,"#33220f",6);
+  line(x,y,x+Math.sin(ma)*42,y-Math.cos(ma)*42,"#33220f",4);
+  circ(x,y,5,"#b23a48");
+  /* 钟摆静止，微微反光 */
+  line(x,y+r+4,x,y+r+34,"#8a6428",4); circ(x,y+r+40,10,"#deb86e");
+  ctx.save(); ctx.beginPath(); ctx.arc(x,y,r-4,0,Math.PI*2); ctx.clip();
+  poly([[x-40,y-r],[x-8,y-r],[x-44,y+r],[x-70,y+r]],"rgba(255,255,255,.13)"); ctx.restore();
+}
+
+/* 书架：彩色书脊，夹着旧照片 */
+function drawBookshelf() {
+  const x=330,y=330,w=104,h=218;
+  shadow(x+w/2,y+h+6,w/2+8,14,.4);
+  rrect(x,y,w,h,5, grad(x,y,x+w,y,[[0,"#5c3d1e"],[1,"#402a12"]]));
+  const cols = ["#b23a48","#41706f","#d8ab52","#5a6fae","#7a4a7e","#c96f3b","#4a7a4f","#8a4a3a"];
+  const r = rng(1234);
+  for (let shelf = 0; shelf < 3; shelf++) {
+    const sy = y + 14 + shelf*68;
+    rect(x+8,sy+52,w-16,7,"#33220f");
+    let bx = x + 12;
+    while (bx < x + w - 20) {
+      const bw = 9 + r()*8, bh = 38 + r()*13;
+      if (shelf === 1 && bx > x+52 && bx < x+70 && !S.flags.photoTaken) {
+        /* 露出一角的旧照片 */
+        ctx.save(); ctx.translate(bx+7,sy+26); ctx.rotate(-.16);
+        rect(-8,-14,17,22,"#f9f4e6"); rect(-6,-12,13,14,"#7fa8b8"); circ(-2,-7,3,"#eda83e");
+        ctx.restore(); bx += 17; continue;
+      }
+      rrect(bx, sy+52-bh, bw, bh, 2, cols[Math.floor(r()*cols.length)]);
+      rect(bx+2, sy+58-bh, bw-4, 3, "rgba(255,240,210,.5)");
+      bx += bw + 2.5;
+    }
+  }
+  /* 架顶小地球仪 */
+  circ(x+w/2,y-16,17,"#41706f"); circ(x+w/2-6,y-21,7,"#7ab87a"); circ(x+w/2+7,y-11,5,"#7ab87a");
+  line(x+w/2,y+1,x+w/2,y+6,"#33220f",4);
+}
+
+/* 房门：键盘锁 + 大挂锁，通关时门开光涌 */
+function drawDoor(t) {
+  const x=842,y=252,w=118,h=296, open = S.anim.door;
+  shadow(x+w/2,y+h+6,w/2+16,16,.45);
+  /* 门洞光 */
+  if (open > 0) {
+    const g = grad(x,y,x+w,y+h,[[0,"#fff3cf"],[1,"#ffd97a"]]);
+    rect(x,y,w,h,g);
+    const spill = ctx.createRadialGradient(x+w/2,y+h,10,x+w/2,y+h,340);
+    spill.addColorStop(0,`rgba(255,226,160,${.55*open})`); spill.addColorStop(1,"rgba(255,226,160,0)");
+    poly([[x,y+h],[x+w,y+h],[x+w+170,H],[x-190,H]], spill);
+  } else rect(x,y,w,h,"#241708");
+  /* 门扇（绕左铰链透视打开） */
+  const squeeze = 1 - open*.86, dx = x + w*(1-squeeze)*0 + open*6;
+  const dw = w * squeeze;
+  const doorGrad = grad(dx,y,dx+dw,y,[[0,"#7a4a26"],[0.5,"#8a5a30"],[1,"#5c3a1c"]]);
+  poly([[dx,y],[dx+dw,y+open*14],[dx+dw,y+h-open*10],[dx,y+h]], doorGrad);
+  if (open < .7) {
+    ctx.save(); ctx.globalAlpha = 1-open*1.2;
+    rrect(dx+16,y+26,dw-32,104,5,"rgba(0,0,0,.16)");
+    rrect(dx+16,y+150,dw-32,104,5,"rgba(0,0,0,.16)");
+    ctx.strokeStyle="rgba(255,226,170,.28)"; ctx.lineWidth=2;
+    ctx.strokeRect(dx+16,y+26,dw-32,104); ctx.strokeRect(dx+16,y+150,dw-32,104);
+    /* 门牌 520 */
+    rrect(dx+dw/2-27,y+62,54,30,6,"#deb86e");
+    ctx.fillStyle="#4a3319"; ctx.font="800 20px Georgia,serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("520", dx+dw/2, y+78);
+    /* 把手 */
+    circ(dx+dw-18,y+158,8,"#ecca82"); circ(dx+dw-18,y+158,4,"#8a6428");
+    ctx.restore();
+  }
+  ctx.strokeStyle="#33220f"; ctx.lineWidth=9; ctx.strokeRect(x-4,y-4,w+8,h+8);
+  /* 键盘锁（门旁墙上） */
+  const kx=806,ky=330;
+  rrect(kx-17,ky-26,34,52,7, grad(kx,ky-26,kx,ky+26,[[0,"#3c4048"],[1,"#22252b"]]));
+  rrect(kx-11,ky-20,22,13,3, S.keypadOk ? "#2e7a3a" : "#0d1c0f");
+  ctx.fillStyle = S.keypadOk ? "#d8ffd8" : "#a5edae";
+  ctx.font="800 10px monospace"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(S.keypadOk ? "OPEN" : "···", kx, ky-13);
+  for (let r2 = 0; r2 < 3; r2++) for (let c = 0; c < 3; c++)
+    circ(kx-9+c*9, ky+1+r2*9, 3, "#aab2bf");
+  if (S.keypadOk) circ(kx,ky-32,4,"#86d68f");
+  /* 大挂锁 */
+  if (!S.padlockOff) {
+    const lx=x+24,ly=y+158;
+    ctx.strokeStyle="#c8d2de"; ctx.lineWidth=7;
+    ctx.beginPath(); ctx.arc(lx,ly-8,15,Math.PI,0); ctx.stroke();
+    rrect(lx-19,ly-10,38,36,7, grad(lx,ly-10,lx,ly+26,[[0,"#d8ab52"],[1,"#9a742f"]]));
+    circ(lx,ly+4,6,"#4a3319"); rect(lx-2.5,ly+6,5,10,"#4a3319");
+  }
+}
+
+/* 保险箱：转盘锁，藏在画下左 */
+function drawSafe() {
+  const x=470,y=428,w=128,h=118, open = S.anim.safe;
+  shadow(x+w/2,y+h+6,w/2+10,14,.45);
+  rrect(x,y,w,h,10, grad(x,y,x,y+h,[[0,"#4a4f59"],[1,"#2c3038"]]));
+  rrect(x+8,y+8,w-16,h-16,8,"#383c44");
+  if (open > 0) {
+    rect(x+14,y+14,(w-28)*open,h-28,"#14171c");
+    if (!S.locks.safe || S.bag.includes("silverKey") === false) {
+      const gl = ctx.createRadialGradient(x+44,y+62,2,x+44,y+62,44);
+      gl.addColorStop(0,`rgba(255,236,190,${.8*open})`); gl.addColorStop(1,"rgba(255,236,190,0)");
+      circ(x+44,y+62,44,gl);
+    }
+  }
+  /* 转盘 */
+  const cx=x+w-40, cy=y+h/2;
+  circ(cx,cy,31,"#22252b"); circ(cx,cy,27, grad(cx-20,cy-20,cx+20,cy+20,[[0,"#757a84"],[1,"#383c44"]]));
+  for (let i = 0; i < 10; i++) {
+    const a = i*Math.PI/5 - Math.PI/2;
+    ctx.fillStyle = "#e8edf4"; ctx.font="700 10px monospace"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(String(i), cx+Math.cos(a)*20, cy+Math.sin(a)*20);
+  }
+  circ(cx,cy,10,"#22252b"); circ(cx,cy,4,"#deb86e");
+  poly([[cx-6,cy-40],[cx+6,cy-40],[cx,cy-31]], "#deb86e");
+  /* 铰链与状态灯 */
+  rect(x+4,y+18,7,20,"#22252b"); rect(x+4,y+h-38,7,20,"#22252b");
+  circ(x+22,y+22,5, S.locks.safe ? "#86d68f" : "#e06a5a");
+  ctx.fillStyle="rgba(232,237,244,.75)"; ctx.font="700 10px monospace"; ctx.textAlign="left";
+  ctx.fillText("SAFE", x+34, y+26);
+}
+
+/* 书桌：台灯（暖光源）、抽屉钥匙锁、未写完的信 */
+function drawDesk(t) {
+  const x=612,y=452;
+  shadow(x+110,y+104,150,20,.45);
+  /* 桌腿与桌身 */
+  rect(x+8,y+34,16,66,"#402a12"); rect(x+196,y+34,16,66,"#402a12");
+  rrect(x,y,220,40,6, grad(x,y,x,y+40,[[0,"#7a5228"],[1,"#5c3d1e"]]));
+  /* 抽屉面 + 锁孔 */
+  const pull = S.anim.drawer * 26;
+  rrect(x+18,y+8+pull*.25,118,26,4,"#6b4822");
+  ctx.strokeStyle="rgba(255,226,170,.35)"; ctx.lineWidth=2; ctx.strokeRect(x+18,y+8+pull*.25,118,26);
+  circ(x+77,y+21+pull*.25,7,"#deb86e"); circ(x+77,y+20+pull*.25,3,"#4a3319"); rect(x+75.5,y+21+pull*.25,3,6,"#4a3319");
+  if (S.anim.drawer > .1) {
+    rect(x+24,y+2,106,8,"#2c1d0e");
+    if (!S.bag.includes("starNote")) rect(x+58,y-4,40,9,"#f6ead2");
+  }
+  /* 桌面：信纸、钢笔、茶杯 */
+  ctx.save(); ctx.translate(x+150,y-4); ctx.rotate(-.06);
+  rect(-34,-16,68,34,"#f9eeda");
+  for (let i = 0; i < 4; i++) line(-26,-8+i*8, 18-(i%2)*12, -8+i*8, "rgba(90,64,36,.55)", 2);
+  ctx.restore();
+  line(x+196,y+8,x+222,y-12,"#33220f",4); circ(x+222,y-12,3,"#deb86e");
+  rrect(x+96,y-14,26,18,4,"#b23a48"); ctx.strokeStyle="#b23a48"; ctx.lineWidth=4;
+  ctx.beginPath(); ctx.arc(x+126,y-5,7,-1.2,1.2); ctx.stroke();
+  if (S.flags.lampOn) { /* 茶杯热气 */
+    ctx.strokeStyle="rgba(255,240,210,.5)"; ctx.lineWidth=2.4;
+    [104,113].forEach((ox,i)=>{
+      ctx.beginPath(); ctx.moveTo(x+ox,y-18);
+      ctx.bezierCurveTo(x+ox-5,y-30, x+ox+5,y-38, x+ox+Math.sin(t/500+i)*3, y-50); ctx.stroke();
+    });
+  }
+  /* 台灯 */
+  const lx=x+40, ly=y-2;
+  line(lx,ly,lx+16,ly-58,"#33220f",6); line(lx+16,ly-58,lx+52,ly-78,"#33220f",6);
+  circ(lx,ly,13,"#4a3319"); circ(lx+16,ly-58,6,"#deb86e");
+  poly([[lx+28,ly-98],[lx+74,ly-90],[lx+84,ly-58],[lx+24,ly-62]],
+    S.flags.lampOn ? grad(lx,ly-98,lx,ly-58,[[0,"#ffe2a0"],[1,"#e8a83e"]]) : "#6b5a3a");
+  poly([[lx+24,ly-62],[lx+84,ly-58],[lx+80,ly-52],[lx+28,ly-55]],
+    S.flags.lampOn ? "#fff0c4" : "#57482e");
+  if (S.flags.lampOn) {
+    const flick = .92 + .08*Math.sin(t/130) * Math.sin(t/47);
+    const cone = grad(lx+52,ly-66,lx+90,ly+30,[[0,`rgba(255,214,140,${.34*flick})`],[1,"rgba(255,214,140,0)"]]);
+    poly([[lx+36,ly-64],[lx+70,ly-58],[lx+150,ly+34],[lx-16,ly+34]], cone);
+    const halo = ctx.createRadialGradient(lx+52,ly-70,4,lx+52,ly-70,190);
+    halo.addColorStop(0,`rgba(255,220,155,${.5*flick})`); halo.addColorStop(1,"rgba(255,220,155,0)");
+    circ(lx+52,ly-70,190,halo);
+  }
+}
+
+/* 前景绿植：花盆下藏黄铜钥匙 */
+function drawPlant() {
+  const x=150,y=596, shift = S.anim.plant * 34;
+  shadow(x+shift,y+96,86,18,.5);
+  if (S.anim.plant > .2 && !S.flags.plantKey) {
+    /* 露出的黄铜钥匙发光 */
+    const gl = ctx.createRadialGradient(x-38,y+92,2,x-38,y+92,40);
+    gl.addColorStop(0,"rgba(255,220,140,.85)"); gl.addColorStop(1,"rgba(255,220,140,0)");
+    circ(x-38,y+92,40,gl);
+    ctx.strokeStyle="#ecca82"; ctx.lineWidth=5;
+    ctx.beginPath(); ctx.arc(x-52,y+86,9,0,Math.PI*2); ctx.stroke();
+    line(x-45,y+92,x-24,y+104,"#ecca82",5); line(x-30,y+100,x-24,y+92,"#ecca82",4);
+  }
+  const r = rng(55);
+  for (let i = 0; i < 15; i++) {
+    const a = -Math.PI/2 + (r()-.5)*1.9, len = 86 + r()*96;
+    const tx = x+shift+Math.cos(a)*len, ty = y-6+Math.sin(a)*len;
+    const mx = x+shift+Math.cos(a)*len*.5 + (r()-.5)*36, my = y-6+Math.sin(a)*len*.55;
+    ctx.strokeStyle = i%3 ? "#2e6b3e" : "#3d8a52"; ctx.lineWidth = 7 - (i%3);
+    ctx.beginPath(); ctx.moveTo(x+shift,y-2); ctx.quadraticCurveTo(mx,my,tx,ty); ctx.stroke();
+    ctx.save(); ctx.translate(tx,ty); ctx.rotate(a+.7);
+    ctx.beginPath(); ctx.ellipse(0,0,20,8,0,0,Math.PI*2);
+    ctx.fillStyle = i%3 ? "#35794a" : "#46a05e"; ctx.fill(); ctx.restore();
+  }
+  poly([[x-46+shift,y],[x+46+shift,y],[x+34+shift,y+92],[x-34+shift,y+92]],
+    grad(x,y,x,y+92,[[0,"#c96f3b"],[1,"#9a4f26"]]));
+  rrect(x-52+shift,y-14,104,20,6,"#d87f47");
+  rect(x-40+shift,y+30,80,6,"rgba(0,0,0,.16)");
+}
+
+/* 前景扶手椅 + 睡猫（可摸） */
+function drawArmchairCat(t) {
+  const x=1052,y=512;
+  shadow(x+86,y+168,120,22,.5);
+  rrect(x,y-64,168,150,34, grad(x,y-64,x,y+90,[[0,"#7f2c3a"],[1,"#5c1f2a"]]));
+  rrect(x+18,y-44,132,104,26,"#8f3544");
+  rrect(x-16,y+34,52,96,22,"#712633"); rrect(x+132,y+34,52,96,22,"#712633");
+  rrect(x+22,y+72,124,44,16,"#9a3d4e");
+  rect(x+8,y+126,16,42,"#402a12"); rect(x+144,y+126,16,42,"#402a12");
+  /* 靠枕 */
+  ctx.save(); ctx.translate(x+128,y+34); ctx.rotate(.18);
+  rrect(-27,-27,54,54,12,"#deb86e"); circ(0,0,7,"#b23a48"); ctx.restore();
+  /* 睡猫：呼吸起伏 */
+  const br = Math.sin(t/700)*2.2, cx=x+66, cy=y+74;
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.beginPath(); ctx.ellipse(0,0,46,24+br*.4,0,0,Math.PI*2); ctx.fillStyle="#e8a85c"; ctx.fill();
+  circ(-38,-12+br*.3,19,"#eda863");
+  poly([[-52,-26+br*.3],[-46,-42+br*.3],[-36,-28+br*.3]], "#eda863");
+  poly([[-34,-30+br*.3],[-24,-43+br*.3],[-18,-26+br*.3]], "#eda863");
+  poly([[-49,-29+br*.3],[-46,-37+br*.3],[-40,-29+br*.3]], "#f2c4b8");
+  /* 闭眼与胡须 */
+  ctx.strokeStyle="#7a4a1e"; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.arc(-44,-13+br*.3,5,.25,Math.PI-.4); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-29,-13+br*.3,5,.25,Math.PI-.4); ctx.stroke();
+  line(-52,-4+br*.3,-64,-6+br*.3,"rgba(255,240,210,.7)",1.6);
+  line(-22,-4+br*.3,-10,-6+br*.3,"rgba(255,240,210,.7)",1.6);
+  /* 条纹与尾巴 */
+  [-12,4,20].forEach(ox=>{ ctx.beginPath(); ctx.arc(ox,-6,13,-2.4,-.7);
+    ctx.strokeStyle="rgba(160,96,36,.65)"; ctx.lineWidth=5; ctx.stroke(); });
+  const wag = Math.sin(t/900)*7;
+  ctx.strokeStyle="#e8a85c"; ctx.lineWidth=10; ctx.lineCap="round";
+  ctx.beginPath(); ctx.moveTo(42,8); ctx.quadraticCurveTo(72,16,66+wag,-16); ctx.stroke();
+  ctx.restore();
+  /* Zzz */
+  ctx.fillStyle="rgba(255,236,190,.85)"; ctx.font="700 17px Georgia,serif"; ctx.textAlign="left";
+  const z = (t/1100)%1;
+  ctx.globalAlpha = 1-z; ctx.fillText("z", cx-58, cy-52-z*26);
+  ctx.globalAlpha = .7*(1-((t/1100+.4)%1)); ctx.font="700 23px Georgia,serif";
+  ctx.fillText("Z", cx-70, cy-66-((t/1100+.4)%1)*26); ctx.globalAlpha = 1;
+}
+
+/* 漂浮尘埃 */
+const dust = Array.from({length:46},(_,i)=>({ x:(i*173)%W, y:(i*97)%H, s:.8+(i%4)*.5, p:i*1.7 }));
+function drawDust(t) {
+  if (!S.flags.lampOn) return;
+  dust.forEach(d=>{
+    const x = d.x + Math.sin(t/2400 + d.p)*22, y = d.y + Math.cos(t/3000 + d.p)*14;
+    circ(x,y,d.s,"rgba(255,232,185,.34)");
+  });
+}
+
+/* ---------------- 热点 ---------------- */
+const HOTSPOTS = [
+  { id:"plant",    label:"绿植花盆",   x:78,  y:430, w:170, h:262 },
+  { id:"window",   label:"窗外夜色",   x:58,  y:112, w:196, h:330 },
+  { id:"shelf",    label:"书架",       x:326, y:300, w:114, h:252 },
+  { id:"painting", label:"星图油画",   x:440, y:116, w:276, h:206 },
+  { id:"safe",     label:"保险箱 · 转盘锁", x:464, y:422, w:140, h:130 },
+  { id:"clock",    label:"停摆的挂钟", x:728, y:132, w:128, h:160 },
+  { id:"desk",     label:"书桌抽屉 · 钥匙锁", x:606, y:372, w:232, h:190 },
+  { id:"keypad",   label:"键盘锁",     x:782, y:298, w:50,  h:68 },
+  { id:"door",     label:"520 号房门 · 大挂锁", x:838, y:246, w:128, h:308 },
+  { id:"cat",      label:"扶手椅上的猫", x:1030, y:440, w:220, h:246 },
+  { id:"lamp",     label:"台灯（开关）", x:640, y:348, w:76,  h:104 }
+];
+function hotspotAt(x,y) {
+  /* 后定义的优先（门/猫在前景） */
+  for (let i = HOTSPOTS.length-1; i >= 0; i--) {
+    const h = HOTSPOTS[i];
+    if (x >= h.x && x <= h.x+h.w && y >= h.y && y <= h.y+h.h) return h;
+  }
+  return null;
+}
+function drawHover(t) {
+  const h = HOTSPOTS.find(s=>s.id===hoverId) ||
+            (focusIdx >= 0 ? HOTSPOTS[focusIdx] : null);
+  if (!h || !S.started || S.escaped) return;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,217,122,${.65+.3*Math.sin(t/220)})`;
+  ctx.lineWidth = 3; ctx.setLineDash([10,7]); ctx.lineDashOffset = -t/40;
+  ctx.beginPath(); ctx.roundRect(h.x,h.y,h.w,h.h,16); ctx.stroke();
+  ctx.restore();
+}
+
+/* ---------------- UI ---------------- */
+let toastTimer = 0;
+function toast(msg, ms) {
+  const el = $("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove("show"), ms || 3400);
+}
+function objective() {
+  let txt;
+  if (S.escaped) txt = "门开了。星星作证，你走出了 520 号房。";
+  else if (!S.flags.plantKey && !S.bag.includes("brassKey")) txt = "三把锁锁着这间房。先四处看看——明处往往藏着答案。";
+  else if (!S.locks.drawer) txt = "黄铜钥匙在手。书桌的抽屉在等它。";
+  else if (!S.locks.safe) txt = "纸条说：数星星。去看那幅星图油画，再转保险箱的转盘。";
+  else if (!S.keypadOk) txt = "银色钥匙到手。门旁的键盘锁需要三位密码——看看时间。";
+  else if (!S.padlockOff) txt = "键盘锁已开。最后一步：用银色钥匙打开门上的大挂锁。";
+  else txt = "推开门，走出去。";
+  $("objectiveTxt").textContent = txt;
+  const n = [S.locks.drawer,S.locks.safe,S.locks.door].filter(Boolean).length;
+  $("lockVal").textContent = n + " / 3";
+  [...$("lockDots").children].forEach((d,i)=> d.classList.toggle("open",
+    [S.locks.drawer,S.locks.safe,S.locks.door][i]));
+}
+function renderBag(popId) {
+  const bag = $("bag");
+  bag.querySelectorAll(".slot").forEach(s=>s.remove());
+  for (let i = 0; i < BAG_SLOTS; i++) {
+    const id = S.bag[i], slot = document.createElement("div");
+    slot.className = "slot" + (id ? " filled" : "") + (id && id===popId ? " pop" : "");
+    if (id) {
+      slot.innerHTML = ITEMS[id].svg + `<span class="nm">${ITEMS[id].name}</span>`;
+      slot.title = ITEMS[id].name;
+      slot.onclick = ()=> showItem(id);
+    }
+    bag.appendChild(slot);
+  }
+}
+function gain(id) {
+  if (!S.bag.includes(id)) S.bag.push(id);
+  renderBag(id); sfx.pickup(); objective();
+}
+function fmtTime(sec) {
+  const m = Math.floor(sec/60), s = Math.floor(sec%60);
+  return String(m).padStart(2,"0") + ":" + String(s).padStart(2,"0");
+}
+
+/* ---------------- 弹窗 ---------------- */
+function openModal(html) { $("modal").innerHTML = html; $("modalWrap").classList.add("show"); }
+function closeModal() { $("modalWrap").classList.remove("show"); }
+const closeBtn = `<button class="closeBtn" onclick="closeModal()">收 起</button>`;
+function showItem(id) {
+  if (id === "starNote") return showNote();
+  if (id === "photo") return showPhoto();
+  openModal(`<h2>${ITEMS[id].name}</h2><div style="width:96px;margin:6px auto">${ITEMS[id].svg}</div>
+    <p class="desc">${ITEMS[id].desc}</p>${closeBtn}`);
+}
+function showNote() {
+  openModal(`<h2>星图纸条</h2>
+    <div class="notePaper"><p>数星星的人，<br>先数月亮旁，<br>再数桥下，<br>最后数塔尖。</p>
+    <p class="sign">—— 住在 520 的人</p></div>
+    <p class="desc">保险箱的转盘，要依次对准这三个数。</p>${closeBtn}`);
+}
+function showPhoto() {
+  openModal(`<h2>旧照片</h2>
+    <div class="clueArt"><svg viewBox="0 0 350 230">
+      <rect width="350" height="230" fill="#16264c"/>
+      <circle cx="292" cy="44" r="20" fill="#fdf3cf"/><circle cx="282" cy="38" r="17" fill="#16264c"/>
+      ${Array.from({length:40},(_,i)=>`<circle cx="${(i*67)%350}" cy="${(i*41)%120}" r="1.6" fill="#fff6d6" opacity=".8"/>`).join("")}
+      <path d="M40 230 L110 128 A80 80 0 0 1 250 128 L310 230 Z" fill="#e8ddc4"/>
+      <rect x="168" y="70" width="26" height="46" fill="#33220f" transform="rotate(24 181 93)"/>
+      <circle cx="150" cy="196" r="13" fill="#f2c49b"/><path d="M132 230 q18-26 36 0 Z" fill="#b23a48"/>
+      <circle cx="196" cy="196" r="13" fill="#e8b48c"/><path d="M178 230 q18-26 36 0 Z" fill="#41706f"/>
+      <path d="M163 210 q10 8 20 0" stroke="#f2c49b" stroke-width="6" fill="none" stroke-linecap="round"/>
+    </svg></div>
+    <p class="desc">两个人在天文台前牵着手。背面写着：「520，星星作证。」</p>${closeBtn}`);
+}
+function showPainting() {
+  S.flags.paintingSeen = true;
+  const star = (x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#fff4cd"/>
+    <path d="M${x-r*2.6} ${y} H${x+r*2.6} M${x} ${y-r*2.6} V${y+r*2.6}" stroke="#fff4cd" stroke-width="1.3" opacity=".4"/>`;
+  openModal(`<h2>《数星星的人》</h2>
+    <div class="clueArt"><svg viewBox="0 0 350 238">
+      <rect width="350" height="238" fill="#182c56"/>
+      <circle cx="66" cy="58" r="27" fill="#fdf3cf"/><circle cx="54" cy="50" r="23" fill="#182c56"/>
+      ${[[122,32],[138,60],[116,86],[152,40]].map(p=>star(p[0],p[1],4)).join("")}
+      <path d="M28 168 A150 150 0 0 1 322 168" stroke="#0a1428" stroke-width="13" fill="none"/>
+      <rect x="14" y="160" width="322" height="9" fill="#0a1428"/>
+      ${[0,1,2,3,4,5].map(i=>`<rect x="${44+i*52}" y="${160-Math.sin(i/5*Math.PI)*26-18}" width="6" height="${Math.sin(i/5*Math.PI)*26+18}" fill="#0a1428"/>`).join("")}
+      <rect y="176" width="350" height="62" fill="#22406e"/>
+      ${[[58,196],[102,212],[146,196],[182,216],[222,198],[262,212],[302,196]].map(p=>star(p[0],p[1],3.4)).join("")}
+      <path d="M292 168 L302 84 H318 L326 168 Z" fill="#e8ddc4"/>
+      <path d="M298 126 h24 l2 18 h-28 Z" fill="#b23a48"/>
+      <rect x="301" y="66" width="18" height="18" fill="#ffd97a"/>
+      <path d="M297 66 L310 50 L323 66 Z" fill="#33220f"/>
+      ${[[272,34],[332,26]].map(p=>star(p[0],p[1],4)).join("")}
+    </svg></div>
+    <p class="desc">月亮旁、桥下、塔尖——画里的星星，好像被谁特意数过。</p>${closeBtn}`);
+  objective();
+}
+
+/* 键盘锁弹窗：密码 520 */
+function showKeypad() {
+  if (S.keypadOk) return toast("键盘锁已经开了，只剩门上的大挂锁。");
+  S.kpInput = "";
+  openModal(`<h2>键盘锁</h2><p class="desc">三位密码。提示藏在这间房的时间里。</p>
+    <div id="kpDisplay"><i>·</i><i>·</i><i>·</i></div>
+    <div class="kpGrid">${[1,2,3,4,5,6,7,8,9,"清",0,"⌫"].map(k=>
+      `<button class="${typeof k==="string"?"fn":""}" onclick="kpPress('${k}')">${k}</button>`).join("")}
+    </div>${closeBtn}`);
+}
+function kpPress(k) {
+  if (k === "清") S.kpInput = "";
+  else if (k === "⌫") S.kpInput = S.kpInput.slice(0,-1);
+  else if (S.kpInput.length < 3) { S.kpInput += k; sfx.beep(Number(k)); }
+  const disp = $("kpDisplay");
+  [...disp.children].forEach((el,i)=> el.textContent = S.kpInput[i] || "·");
+  if (S.kpInput.length === 3) {
+    if (S.kpInput === "520") {
+      S.keypadOk = true; sfx.unlock(); objective();
+      setTimeout(()=>{ closeModal(); toast("咔哒——键盘锁开了。还剩门上的大挂锁。", 4200); }, 380);
+    } else {
+      sfx.error(); disp.classList.add("err");
+      setTimeout(()=>{ S.kpInput=""; disp.classList.remove("err");
+        [...disp.children].forEach(el=>el.textContent="·"); }, 520);
+    }
+  }
+}
+
+/* 保险箱转盘弹窗：依次对准 4 → 7 → 2 并确认 */
+function showDial() {
+  if (S.locks.safe) return toast("保险箱已经打开，银色钥匙在你背包里。");
+  S.dialSeq = []; S.dialNum = 0;
+  openModal(`<h2>保险箱 · 转盘锁</h2>
+    <p class="desc">拖动转盘（或用 ◀ ▶），依次对准三个数字，每对准一个按「确认」。</p>
+    <div id="dialBox"><div id="dialPtr"></div>
+      <div id="dial"><div id="dialHub">0</div></div>
+      <div id="dialSeq"><i>?</i><i>?</i><i>?</i></div>
+      <div class="dialBtns">
+        <button onclick="dialStep(-1)">◀</button>
+        <button onclick="dialConfirm()">确 认</button>
+        <button onclick="dialStep(1)">▶</button>
+      </div>
+    </div>${closeBtn}`);
+  const dial = $("dial");
+  for (let i = 0; i < 10; i++) {
+    const tick = document.createElement("span");
+    tick.className = "tick"; tick.textContent = i; tick.dataset.n = i;
+    dial.appendChild(tick);
+  }
+  paintDial();
+  let dragging = false;
+  const angleOf = e => {
+    const r = dial.getBoundingClientRect();
+    return Math.atan2(e.clientY-(r.top+r.height/2), e.clientX-(r.left+r.width/2));
+  };
+  dial.addEventListener("pointerdown", e=>{ dragging = true; dial.setPointerCapture(e.pointerId); });
+  dial.addEventListener("pointermove", e=>{
+    if (!dragging) return;
+    let deg = (angleOf(e)*180/Math.PI + 90 + 360) % 360;
+    const n = Math.round(deg/36) % 10;
+    if (n !== S.dialNum) { S.dialNum = n; sfx.tick(); paintDial(); }
+  });
+  dial.addEventListener("pointerup", ()=> dragging = false);
+}
+function paintDial() {
+  const dial = $("dial"); if (!dial) return;
+  $("dialHub").textContent = S.dialNum;
+  dial.querySelectorAll(".tick").forEach(tick=>{
+    const n = Number(tick.dataset.n);
+    const a = (n - S.dialNum) * Math.PI/5 - Math.PI/2;
+    tick.style.transform = `translate(${Math.cos(a)*78-5}px, ${Math.sin(a)*78-9}px)`;
+    tick.classList.toggle("cur", n === S.dialNum);
+  });
+}
+function dialStep(d) { S.dialNum = (S.dialNum + d + 10) % 10; sfx.tick(); paintDial(); }
+function dialConfirm() {
+  const code = [4,7,2];
+  if (S.dialNum === code[S.dialSeq.length]) {
+    S.dialSeq.push(S.dialNum); sfx.unlock();
+    const seq = $("dialSeq");
+    [...seq.children].forEach((el,i)=>{
+      if (S.dialSeq[i] !== undefined) { el.textContent = S.dialSeq[i]; el.classList.add("done"); }
+    });
+    if (S.dialSeq.length === 3) {
+      S.locks.safe = true; S.flags.safeOpen = true;
+      setTimeout(()=>{ closeModal(); gain("silverKey");
+        toast("保险箱弹开了——银色钥匙！只剩房门那把锁了。", 4600); }, 420);
+    } else toast(`对了，还差 ${3-S.dialSeq.length} 个数字。`, 1800);
+  } else {
+    sfx.error(); S.dialSeq = [];
+    const seq = $("dialSeq");
+    if (seq) [...seq.children].forEach(el=>{ el.textContent="?"; el.classList.remove("done"); });
+    toast("转盘咔地弹回原位……顺序不对，从头再来。", 2600);
+  }
+  objective();
+}
+
+/* ---------------- 互动逻辑：线索链 ---------------- */
+function interact(id) {
+  if (!S.started || S.escaped) return;
+  sfx.click();
+  switch (id) {
+    case "plant":
+      if (S.flags.plantKey) return toast("花盆已经挪开，底下只剩一圈湿土印。");
+      if (!S.flags.plantMoved) { S.flags.plantMoved = true;
+        toast("你把花盆往旁边挪了挪——底下好像压着什么，在发光。再点一次拾起来。", 4200); }
+      else {
+        S.flags.plantKey = true; gain("brassKey");
+        toast("花盆底下压着一把黄铜钥匙！", 4200);
+      }
+      break;
+    case "window":
+      toast("窗外月亮正好。星星一颗颗的，像谁数过又忘了。", 3800); break;
+    case "shelf":
+      if (!S.flags.photoTaken) {
+        S.flags.photoTaken = true; gain("photo"); showPhoto();
+      } else toast("书脊之间还留着照片的空位。书都是天文和诗。", 3400);
+      break;
+    case "painting": showPainting(); break;
+    case "clock":
+      S.flags.clockSeen = true;
+      toast("挂钟停在 5:20，一秒都不肯多走。相遇的时间。", 4200); break;
+    case "safe": showDial(); break;
+    case "keypad": showKeypad(); break;
+    case "desk":
+      if (S.locks.drawer) {
+        if (!S.bag.includes("starNote")) { gain("starNote"); showNote(); }
+        else toast("抽屉开着，里面只剩淡淡的木头香。", 3200);
+      } else if (S.bag.includes("brassKey")) {
+        S.locks.drawer = true; S.flags.drawerOpen = true; sfx.unlock(); objective();
+        toast("黄铜钥匙转动，抽屉开了——里面有一张纸条。", 4200);
+        setTimeout(()=>{ if (!S.bag.includes("starNote")) { gain("starNote"); showNote(); } }, 650);
+      } else toast("抽屉锁着，锁孔是黄铜色的。钥匙会在哪儿呢？", 3800);
+      break;
+    case "door":
+      if (!S.keypadOk) toast("门上有两重锁：旁边的键盘锁，和这把大挂锁。先解键盘。", 4200);
+      else if (!S.padlockOff) {
+        if (S.bag.includes("silverKey")) {
+          S.padlockOff = true; S.locks.door = true; sfx.unlock(); objective();
+          toast("银色钥匙插进大挂锁——开了。再推一次门。", 4200);
+        } else toast("键盘锁开了，但大挂锁还需要一把银色钥匙。", 3800);
+      } else escapeRoom();
+      break;
+    case "lamp":
+      S.flags.lampOn = !S.flags.lampOn;
+      toast(S.flags.lampOn ? "台灯亮了，暖光铺满房间。最后一盏灯。" : "灯灭了，只剩窗外的月光。再点一次打开。", 3600);
+      break;
+    case "cat":
+      S.flags.catPetted = true; sfx.meow();
+      toast("猫睁开一只眼，蹭了蹭你的手，又睡了。它一点都不急。", 4200); break;
+  }
+  objective();
+}
+function escapeRoom() {
+  S.escaped = true; sfx.creak(); setTimeout(()=>sfx.win(), 700);
+  objective();
+  setTimeout(()=>{
+    const total = S.elapsed + S.hints*45;
+    const grade = total < 180 ? "S" : total < 300 ? "A" : total < 480 ? "B" : "C";
+    openModal(`<h2>逃出 520 号房</h2><div id="grade">${grade}</div>
+      <div class="settleRow"><span>用时</span><b>${fmtTime(S.elapsed)}</b></div>
+      <div class="settleRow"><span>提示次数</span><b>${S.hints} 次（+${S.hints*45} 秒）</b></div>
+      <div class="settleRow"><span>解锁</span><b>3 / 3</b></div>
+      <div class="settleRow"><span>摸猫</span><b>${S.flags.catPetted ? "摸了，它很满意" : "没摸，它在等你"}</b></div>
+      <p class="desc" style="margin-top:14px">最后一盏灯还亮着，留给下一个人。<br>—— 书童</p>
+      <button class="closeBtn" onclick="restart()">再 玩 一 次</button>`);
+  }, 1500);
+}
+function hint() {
+  if (!S.started || S.escaped) return;
+  S.hints++; sfx.click();
+  let msg;
+  if (!S.flags.plantKey && !S.bag.includes("brassKey")) msg = "提示：挪一挪前景的花盆，底下压着东西。";
+  else if (!S.locks.drawer) msg = "提示：用黄铜钥匙开书桌抽屉（点抽屉）。";
+  else if (!S.locks.safe) msg = "提示：数油画里的星——月亮旁、桥下、塔尖，依次转保险箱。";
+  else if (!S.keypadOk) msg = "提示：键盘锁密码是挂钟停住的时间。";
+  else if (!S.padlockOff) msg = "提示：点房门，用银色钥匙开大挂锁。";
+  else msg = "提示：推门，出去。";
+  toast(msg + "（结算 +45 秒）", 4600);
+}
+function restart() {
+  closeModal(); resetState(); S.started = true; S.startAt = performance.now();
+  $("menu").style.display = "none"; renderBag(); objective();
+  toast("你又站在 520 号房里。点击房间里的东西，找找线索。", 4200);
+}
+
+/* ---------------- 输入 ---------------- */
+function toScene(e) {
+  const r = cv.getBoundingClientRect();
+  return [(e.clientX-r.left)/r.width*W, (e.clientY-r.top)/r.height*H];
+}
+cv.addEventListener("pointermove", e=>{
+  const [x,y] = toScene(e); mouseX = x; mouseY = y;
+  const h = S.started && !S.escaped ? hotspotAt(x,y) : null;
+  const id = h ? h.id : null;
+  if (id !== hoverId) { hoverId = id; if (id) sfx.hover(); }
+  cv.classList.toggle("hot", !!id);
+  const tag = $("hoverTag"), fr = $("frame").getBoundingClientRect();
+  if (h) {
+    tag.textContent = h.label; tag.style.opacity = 1;
+    tag.style.left = (x/W*fr.width + 14) + "px";
+    tag.style.top = (y/H*fr.height + 16) + "px";
+  } else tag.style.opacity = 0;
+});
+cv.addEventListener("click", e=>{
+  const [x,y] = toScene(e);
+  const h = hotspotAt(x,y);
+  if (h) interact(h.id);
+});
+document.addEventListener("keydown", e=>{
+  if (e.key === "Escape") return closeModal();
+  if (!S.started) { if (e.key === "Enter") startGame(); return; }
+  if (e.key === "Tab" || e.key === "ArrowRight" || e.key === "ArrowDown") {
+    e.preventDefault();
+    focusIdx = (focusIdx + 1) % HOTSPOTS.length;
+    hoverId = HOTSPOTS[focusIdx].id; sfx.hover();
+    toast(HOTSPOTS[focusIdx].label + "（Enter 互动）", 1400);
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    e.preventDefault();
+    focusIdx = (focusIdx - 1 + HOTSPOTS.length) % HOTSPOTS.length;
+    hoverId = HOTSPOTS[focusIdx].id; sfx.hover();
+    toast(HOTSPOTS[focusIdx].label + "（Enter 互动）", 1400);
+  } else if (e.key === "Enter" && focusIdx >= 0 && !$("modalWrap").classList.contains("show")) {
+    interact(HOTSPOTS[focusIdx].id);
+  } else if (e.key === "h" || e.key === "H") hint();
+  else if (e.key === "m" || e.key === "M") toggleSound();
+  else if (/^[0-9]$/.test(e.key) && $("kpDisplay")) kpPress(e.key);
+});
+$("modalWrap").addEventListener("click", e=>{ if (e.target === $("modalWrap")) closeModal(); });
+function toggleSound() {
+  soundOn = !soundOn;
+  $("soundBtn").textContent = soundOn ? "🔊 音效" : "🔇 静音";
+  if (soundOn) sfx.click();
+}
+$("hintBtn").onclick = hint;
+$("soundBtn").onclick = toggleSound;
+$("restartBtn").onclick = restart;
+function startGame() {
+  if (S.started) return;
+  audio(); sfx.creak();
+  S.started = true; S.startAt = performance.now();
+  $("menu").style.display = "none"; objective();
+  toast("你站在 520 号房里。点击房间里的东西，找找线索。", 4600);
+}
+$("startBtn").onclick = startGame;
+
+/* ---------------- 主循环：动画插值 + 计时 ---------------- */
+function approach(cur, target, step) {
+  return cur < target ? Math.min(target, cur+step) : Math.max(target, cur-step);
+}
+let lastT = 0;
+function frame(t) {
+  const dt = Math.min(50, t - lastT || 16); lastT = t;
+  /* 花盆挪动目标：点过一次后挪开，第二次点击拾钥匙 */
+  S.anim.plant = approach(S.anim.plant, S.flags.plantMoved ? 1 : 0, dt/420);
+  S.anim.drawer = approach(S.anim.drawer, S.flags.drawerOpen ? 1 : 0, dt/380);
+  S.anim.safe = approach(S.anim.safe, S.flags.safeOpen ? 1 : 0, dt/520);
+  S.anim.door = approach(S.anim.door, S.escaped ? 1 : 0, dt/1400);
+  if (S.started && !S.escaped) {
+    S.elapsed = (t - S.startAt)/1000;
+    $("timerVal").textContent = fmtTime(S.elapsed);
+  }
+  drawRoom(t);
+  drawHover(t);
+  requestAnimationFrame(frame);
+}
+renderBag();
+objective();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
